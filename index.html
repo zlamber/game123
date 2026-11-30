@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>明鱼之死 - 校园探案</title>
+<style>
+    :root {
+        --bg: #121418;
+        --panel: #1e2127;
+        --text: #d1d5db;
+        --accent: #eab308;
+        --danger: #ef4444;
+        --btn: #374151;
+    }
+    body {
+        margin: 0; padding: 0; height: 100vh;
+        background-color: var(--bg); color: var(--text);
+        font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+        display: flex; overflow: hidden;
+    }
+    /* 左侧地图 */
+    .sidebar {
+        width: 250px; background-color: var(--panel);
+        border-right: 1px solid #333; display: flex; flex-direction: column;
+    }
+    .title { padding: 20px; font-size: 20px; font-weight: bold; border-bottom: 1px solid #333; color: #fff;}
+    .map-list { list-style: none; padding: 0; margin: 0; flex: 1; overflow-y: auto;}
+    .map-item {
+        padding: 15px 20px; cursor: pointer; border-bottom: 1px solid #2a2e35;
+        transition: background 0.2s;
+    }
+    .map-item:hover { background-color: #2a2e35; }
+    .map-item.active { background-color: #2a2e35; border-left: 4px solid var(--accent); color: var(--accent);}
+    
+    /* 中间主区域 */
+    .main-content {
+        flex: 1; display: flex; flex-direction: column; position: relative;
+    }
+    .scene-header {
+        padding: 20px; border-bottom: 1px solid #333; background-color: #17191e;
+        font-size: 24px; font-weight: bold;
+    }
+    .scene-desc { padding: 20px; color: #9ca3af; line-height: 1.6; }
+    .interactables {
+        display: flex; flex-wrap: wrap; gap: 15px; padding: 0 20px;
+    }
+    .interact-btn {
+        background-color: var(--btn); color: #fff; border: 1px solid #4b5563;
+        padding: 10px 20px; border-radius: 6px; cursor: pointer;
+        font-size: 16px; transition: all 0.2s;
+    }
+    .interact-btn:hover { background-color: #4b5563; transform: translateY(-2px); }
+    .interact-btn.clue { border-color: var(--accent); color: var(--accent); }
+    
+    /* 右侧线索栏 */
+    .clue-board {
+        width: 300px; background-color: var(--panel);
+        border-left: 1px solid #333; display: flex; flex-direction: column;
+    }
+    .clue-list { padding: 20px; flex: 1; overflow-y: auto; }
+    .clue-item {
+        background-color: #2a2e35; padding: 15px; border-radius: 6px;
+        margin-bottom: 10px; border-left: 3px solid var(--accent);
+    }
+    .clue-title { font-weight: bold; color: var(--accent); margin-bottom: 5px; font-size: 14px;}
+    .clue-desc { font-size: 13px; color: #9ca3af; }
+
+    /* 对话框 */
+    .dialog-box {
+        position: absolute; bottom: 0; left: 0; right: 0;
+        background-color: rgba(24, 26, 32, 0.95); border-top: 2px solid #4b5563;
+        padding: 20px 30px; display: none; flex-direction: column;
+        box-shadow: 0 -10px 30px rgba(0,0,0,0.5); z-index: 10;
+    }
+    .dialog-name { color: var(--accent); font-weight: bold; font-size: 18px; margin-bottom: 10px; }
+    .dialog-text { font-size: 16px; line-height: 1.6; margin-bottom: 20px; }
+    .dialog-options { display: flex; gap: 10px; flex-wrap: wrap; }
+    .dialog-opt {
+        background-color: var(--btn); border: 1px solid #555; color: #fff;
+        padding: 8px 16px; border-radius: 4px; cursor: pointer;
+    }
+    .dialog-opt:hover { background-color: #555; }
+
+    /* 结案按钮 */
+    .solve-btn {
+        position: absolute; top: 20px; right: 340px;
+        background-color: var(--danger); color: #fff; border: none;
+        padding: 10px 20px; border-radius: 6px; font-weight: bold;
+        cursor: pointer; font-size: 16px; display: none; z-index: 5;
+    }
+    .solve-btn:hover { background-color: #dc2626; }
+</style>
+</head>
+<body>
+
+    <!-- 左侧 -->
+    <div class="sidebar">
+        <div class="title">校园地图</div>
+        <ul class="map-list" id="mapList">
+            <li class="map-item active" onclick="changeScene('lab')">实验楼（案发地）</li>
+            <li class="map-item" onclick="changeScene('class5')">高二5班</li>
+            <li class="map-item" onclick="changeScene('class13')">高二13班</li>
+            <li class="map-item" onclick="changeScene('class3')">高三2班</li>
+            <li class="map-item" onclick="changeScene('gate')">正门花坛</li>
+        </ul>
+    </div>
+
+    <!-- 中间 -->
+    <div class="main-content">
+        <div class="scene-header" id="sceneHeader">实验楼</div>
+        <div class="scene-desc" id="sceneDesc">这里是案发地点。空气中弥漫着阴冷的气息。地上的白线勾勒出明鱼倒下的位置。</div>
+        
+        <button class="solve-btn" id="solveBtn" onclick="openSolve()">结案并指认凶手</button>
+        
+        <div class="interactables" id="interactables">
+            <!-- 动态生成 -->
+        </div>
+
+        <!-- 对话框 -->
+        <div class="dialog-box" id="dialogBox">
+            <div class="dialog-name" id="dialogName"></div>
+            <div class="dialog-text" id="dialogText"></div>
+            <div class="dialog-options" id="dialogOptions"></div>
+        </div>
+    </div>
+
+    <!-- 右侧 -->
+    <div class="clue-board">
+        <div class="title">线索卷宗</div>
+        <div class="clue-list" id="clueList">
+            <div style="color:#555; font-size:14px; text-align:center; margin-top:20px;">暂无线索，请前往地图探索。</div>
+        </div>
+    </div>
+
+<script>
+    // 游戏全局数据
+    const state = {
+        clues: [], // 收集到的线索
+        currentScene: 'lab',
+        flags: {
+            labPaper: false,
+            labBlood: false,
+            labGuard: false,
+            talkedNie: false,
+            talkedZhao: false,
+            showedPaperToNie: false
+        }
+    };
+
+    // 地图数据
+    const scenes = {
+        lab: {
+            name: '实验楼（案发地）',
+            desc: '警戒线还没撤去，地上的白线勾勒出明鱼倒下时的形状。角落里有一片深色痕迹。',
+            interactions: [
+                { id: 'blood', type: 'clue', name: '地上的白线', action: () => getClue('blood') },
+                { id: 'paper', type: 'clue', name: '揉皱的打印纸条', action: () => getClue('paper') },
+                { id: 'guard', type: 'npc', name: '走访保安大叔', action: () => talkGuard() }
+            ]
+        },
+        class5: {
+            name: '高二5班',
+            desc: '这里是情报交汇的中心。教室里坐着几个神色各异的学生。',
+            interactions: [
+                { id: 'nie', type: 'npc', name: '与聂闻哲交谈', action: () => talkNie() },
+                { id: 'zhao', type: 'npc', name: '询问赵熙媛', action: () => talkZhao() },
+                { id: 'he', type: 'npc', name: '询问何忧', action: () => talkHe() },
+                { id: 'chen', type: 'npc', name: '询问陈真', action: () => talkChen() }
+            ]
+        },
+        class13: {
+            name: '高二13班',
+            desc: '走廊尽头就是13班。林宥然和王舒平时就在这里上课。',
+            interactions: [
+                { id: 'none', type: 'npc', name: '暂未解锁剧情', action: () => alert('这部分剧情将在后续版本开放！') }
+            ]
+        },
+        class3: {
+            name: '高三2班',
+            desc: '全理尖子班。边皓和陆思闵正在低头刷题，气氛紧张。',
+            interactions: [
+                { id: 'none', type: 'npc', name: '暂未解锁剧情', action: () => alert('这部分剧情将在后续版本开放！') }
+            ]
+        },
+        gate: {
+            name: '正门花坛',
+            desc: '这里遇见了家长会散场的人群，尤娜禾正在和几个人有说有笑。',
+            interactions: [
+                { id: 'none', type: 'npc', name: '暂未解锁剧情', action: () => alert('这部分剧情将在后续版本开放！') }
+            ]
+        }
+    };
+
+    // 初始化
+    function init() {
+        changeScene('lab');
+    }
+
+    // 切换场景
+    function changeScene(sceneId) {
+        state.currentScene = sceneId;
+        // UI 状态更新
+        document.querySelectorAll('.map-item').forEach(el => el.classList.remove('active'));
+        const mapItems = document.querySelectorAll('.map-item');
+        for(let i=0; i<mapItems.length; i++) {
+            if(mapItems[i].getAttribute('onclick').includes(sceneId)) {
+                mapItems[i].classList.add('active');
+            }
+        }
+
+        const scene = scenes[sceneId];
+        document.getElementById('sceneHeader').innerText = scene.name;
+        document.getElementById('sceneDesc').innerText = scene.desc;
+        
+        const interDiv = document.getElementById('interactables');
+        interDiv.innerHTML = '';
+        
+        scene.interactions.forEach(inter => {
+            const btn = document.createElement('button');
+            btn.className = 'interact-btn ' + (inter.type === 'clue' ? 'clue' : '');
+            btn.innerText = inter.name;
+            btn.onclick = inter.action;
+            // 如果线索已经拿过，就隐藏（或标记已获取）
+            if(inter.id === 'blood' && state.flags.labBlood) btn.style.display = 'none';
+            if(inter.id === 'paper' && state.flags.labPaper) btn.style.display = 'none';
+            interDiv.appendChild(btn);
+        });
+        
+        closeDialog();
+        checkWinCondition();
+    }
+
+    // 获取线索
+    function getClue(clueId) {
+        if(clueId === 'blood' && !state.flags.labBlood) {
+            state.flags.labBlood = true;
+            addClue('血迹与徽章', '地上的白线旁有一处暗红色的血迹，以及一枚被踩碎的高二学生会副会长徽章。凶手可能在这里与他发生过搏斗。');
+            changeScene('lab'); // 刷新按钮
+        }
+        if(clueId === 'paper' && !state.flags.labPaper) {
+            state.flags.labPaper = true;
+            addClue('打印的纸条', '“今晚晚自习后，实验楼后面，有人要堵颜巧。速来。” 纸条是打印的，显然是为了掩饰字迹，引诱明鱼来此。');
+            changeScene('lab');
+        }
+    }
+
+    function addClue(title, desc) {
+        state.clues.push({title, desc});
+        const list = document.getElementById('clueList');
+        if(state.clues.length === 1) list.innerHTML = ''; // 清除“暂无”
+        const div = document.createElement('div');
+        div.className = 'clue-item';
+        div.innerHTML = `<div class="clue-title">${title}</div><div class="clue-desc">${desc}</div>`;
+        list.appendChild(div);
+    }
+
+    // 检查结案条件
+    function checkWinCondition() {
+        // 当收集到纸条和血迹，就可以结案
+        if(state.flags.labPaper && state.flags.labBlood) {
+            document.getElementById('solveBtn').style.display = 'block';
+        }
+    }
+
+    // 对话框系统
+    function openDialog(npcName, text, options) {
+        document.getElementById('dialogBox').style.display = 'flex';
+        document.getElementById('dialogName').innerText = npcName
